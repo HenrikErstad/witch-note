@@ -38,12 +38,12 @@
           "image": "./assets/logo-monochrome-inverted.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#f2f2f7",
+          "backgroundColor": "#eceee4",
           "dark": {
             "image": "./assets/android-icon-monochrome.png",
             "imageWidth": 200,
             "resizeMode": "contain",
-            "backgroundColor": "#12051f"
+            "backgroundColor": "#0c1210"
           }
         }
       ],

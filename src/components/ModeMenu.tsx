@@ -188,7 +188,7 @@ export default function ModeMenu({
 
 const styles = StyleSheet.create({
   scrim: {
-    backgroundColor: 'rgba(10,4,20,0.42)',
+    backgroundColor: 'rgba(8,14,11,0.42)',
   },
   drawer: {
     position: 'absolute',
