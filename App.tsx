@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AppState,
   Appearance,
+  Platform,
   View,
   Text,
   Pressable,
@@ -15,6 +17,7 @@ import {
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import * as NavigationBar from 'expo-navigation-bar';
 
 import { Settings } from './src/music';
 import { loadSettings, saveSettings } from './src/storage';
@@ -57,6 +60,21 @@ export default function App() {
   useEffect(() => {
     loadSettings().then(setSettings);
     initSound();
+  }, []);
+
+  // Android: run fullscreen. Hide the system navigation bar; a swipe from the
+  // bottom edge shows it briefly. Hide it again whenever the app returns to
+  // the foreground, since Android can restore it while the app is away.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const hide = () => {
+      NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+    };
+    hide();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') hide();
+    });
+    return () => sub.remove();
   }, []);
 
   const ready = (fontsLoaded || fontError) && settings !== null;
