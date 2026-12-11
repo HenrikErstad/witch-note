@@ -12,7 +12,7 @@
     "android": {
       "package": "com.luddig.witchnote",
       "adaptiveIcon": {
-        "backgroundColor": "#12051f",
+        "backgroundColor": "#121c17",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

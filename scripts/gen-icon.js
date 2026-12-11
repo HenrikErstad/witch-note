@@ -6,17 +6,59 @@ const sharp = require('sharp');
 const assets = path.join(__dirname, '..', 'assets');
 const source = path.join(assets, 'logo-source.png');
 const homeSource = path.join(assets, 'logo-home-source.png');
-const darkPurple = '#12051f';
 const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+
+// The source art is two-tone: a purple field and a gold moon. Every pixel is
+// remapped onto the Nightshade pair (green-black field, chartreuse moon) by
+// where it sits between the two source colours, so anti-aliased edges survive.
+const SOURCE_DARK = [29, 7, 55];
+const SOURCE_LIGHT = [253, 212, 138];
+const FIELD = [21, 34, 27]; // #15221b
+const MOON = [201, 229, 132]; // #c9e584
+const fieldHex = '#15221b';
+
+function mix(a, b, t) {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
+}
+
+// clear: true leaves the field transparent and keeps only the moon art, so
+// the adaptive icon's own background shows through without a visible box.
+async function recoloredSource({ clear = false } = {}) {
+  const { data, info } = await sharp(source)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const axis = SOURCE_LIGHT.map((v, i) => v - SOURCE_DARK[i]);
+  const len2 = axis.reduce((sum, v) => sum + v * v, 0);
+  for (let o = 0; o < data.length; o += 4) {
+    let t = 0;
+    for (let i = 0; i < 3; i++) t += (data[o + i] - SOURCE_DARK[i]) * axis[i];
+    t = Math.max(0, Math.min(1, t / len2));
+    const [r, g, b] = mix(FIELD, MOON, t);
+    data[o] = r;
+    data[o + 1] = g;
+    data[o + 2] = b;
+    if (clear) {
+      data[o] = MOON[0];
+      data[o + 1] = MOON[1];
+      data[o + 2] = MOON[2];
+      data[o + 3] = Math.round(t * 255);
+    }
+  }
+  return sharp(data, { raw: info }).png().toBuffer();
+}
+
+let art;
+let clearArt;
 
 function backgroundSvg() {
   return Buffer.from(`
     <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="bg" cx="50%" cy="42%" r="78%">
-          <stop offset="0%" stop-color="#32104a" />
-          <stop offset="58%" stop-color="#17072d" />
-          <stop offset="100%" stop-color="#080419" />
+          <stop offset="0%" stop-color="#1f3128" />
+          <stop offset="58%" stop-color="#121c17" />
+          <stop offset="100%" stop-color="#080d0a" />
         </radialGradient>
       </defs>
       <rect width="1024" height="1024" fill="url(#bg)" />
@@ -24,16 +66,16 @@ function backgroundSvg() {
 }
 
 async function renderSquare(size, file) {
-  await sharp(source)
+  await sharp(art)
     .resize(size, size, { fit: 'cover', position: 'center' })
-    .flatten({ background: darkPurple })
+    .flatten({ background: fieldHex })
     .png()
     .toFile(path.join(assets, file));
   console.log('wrote', file);
 }
 
-async function containedBuffer(size, innerSize) {
-  const image = await sharp(source)
+async function containedBuffer(size, innerSize, input = art) {
+  const image = await sharp(input)
     .resize(innerSize, innerSize, { fit: 'contain', position: 'center' })
     .png()
     .toBuffer();
@@ -57,8 +99,8 @@ async function containedBuffer(size, innerSize) {
     .toBuffer();
 }
 
-async function renderContained(size, innerSize, file) {
-  await sharp(await containedBuffer(size, innerSize))
+async function renderContained(size, innerSize, file, input) {
+  await sharp(await containedBuffer(size, innerSize, input))
     .png()
     .toFile(path.join(assets, file));
   console.log('wrote', file);
@@ -117,16 +159,16 @@ async function renderHomeLogo(file) {
     }
 
     if (isMoon) {
-      output[outputOffset] = r;
-      output[outputOffset + 1] = g;
-      output[outputOffset + 2] = b;
+      output[outputOffset] = MOON[0];
+      output[outputOffset + 1] = MOON[1];
+      output[outputOffset + 2] = MOON[2];
       output[outputOffset + 3] = a;
     } else {
       const alpha = Math.max(0, Math.min(255, Math.round((235 - luminance) * 1.45)));
       if (alpha === 0) continue;
-      output[outputOffset] = 18;
-      output[outputOffset + 1] = 5;
-      output[outputOffset + 2] = 31;
+      output[outputOffset] = 12;
+      output[outputOffset + 1] = 18;
+      output[outputOffset + 2] = 16;
       output[outputOffset + 3] = alpha;
     }
   }
@@ -144,6 +186,9 @@ async function renderHomeLogo(file) {
 }
 
 (async () => {
+  art = await recoloredSource();
+  clearArt = await recoloredSource({ clear: true });
+
   // Main app icon, web favicon, and in-app logo use the final supplied design.
   await renderSquare(1024, 'icon.png');
   await renderSquare(1024, 'logo.png');
@@ -155,10 +200,10 @@ async function renderHomeLogo(file) {
     .png()
     .toFile(path.join(assets, 'android-icon-background.png'));
   console.log('wrote', 'android-icon-background.png');
-  await renderContained(1024, 850, 'android-icon-foreground.png');
+  await renderContained(1024, 850, 'android-icon-foreground.png', clearArt);
 
   // Android themed icon: alpha mask from the bright moon and music trail.
   await renderMonochrome('android-icon-monochrome.png');
-  // Home screen version: gold moon with black silhouette and music trail.
+  // Home screen version: chartreuse moon with dark silhouette and music trail.
   await renderHomeLogo('logo-monochrome-inverted.png');
 })();
