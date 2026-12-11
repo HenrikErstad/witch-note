@@ -17,7 +17,7 @@ import {
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import * as NavigationBar from 'expo-navigation-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 
 import { Settings } from './src/music';
 import { loadSettings, saveSettings } from './src/storage';
@@ -69,7 +69,7 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const hide = () => {
-      NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+      NavigationBar.setHidden(true);
     };
     hide();
     const sub = AppState.addEventListener('change', (state) => {
@@ -105,7 +105,7 @@ export default function App() {
   useEffect(() => {
     if (typeof Appearance.setColorScheme !== 'function') return;
     Appearance.setColorScheme(
-      colorMode === 'light' || colorMode === 'dark' ? colorMode : null
+      colorMode === 'light' || colorMode === 'dark' ? colorMode : 'unspecified'
     );
   }, [colorMode]);
 

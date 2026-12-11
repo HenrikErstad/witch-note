@@ -54,7 +54,7 @@ export type AppTheme = {
 
 export function resolveColorMode(
   setting: ColorModeSetting,
-  systemScheme: ColorSchemeName
+  systemScheme: ColorSchemeName | null | undefined
 ): ColorMode {
   if (setting === 'light' || setting === 'dark') return setting;
   return systemScheme === 'dark' ? 'dark' : 'light';
