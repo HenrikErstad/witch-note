@@ -28,9 +28,6 @@ interface Props {
 const WHITE_W = 48;
 const BLACK_W = WHITE_W * 0.62;
 
-const CORRECT = '#34c759';
-const WRONG = '#ff3b30';
-
 // White keys reachable by an accidental from an adjacent white key (the B-C and
 // E-F semitone pairs) get an enharmonic name in the matching sharp/flat mode.
 function whiteEnharmonic(
@@ -84,8 +81,8 @@ export default function Piano({
         {whites.map((note, idx) => {
           const fb = fbKind(note);
           const bg =
-            fb === 'correct' ? CORRECT : fb === 'wrong' ? WRONG : p.white;
-          const labelColor = fb ? '#ffffff' : p.whiteLabel;
+            fb === 'correct' ? p.correct : fb === 'wrong' ? p.wrong : p.white;
+          const labelColor = fb ? p.feedbackLabel : p.whiteLabel;
           const enh = enharmonicWhites
             ? whiteEnharmonic(note.letter, accidentalStyle, german)
             : null;
@@ -114,7 +111,7 @@ export default function Piano({
                     <Text
                       style={[
                         styles.enharmonic,
-                        { color: fb ? '#ffffff' : p.whiteMuted },
+                        { color: fb ? p.feedbackLabel : p.whiteMuted },
                       ]}
                     >
                       {enh}
@@ -139,7 +136,8 @@ export default function Piano({
               : { ...note, accidental: 'sharp' };
           const fb = fbKind(blackNote);
           const bg =
-            fb === 'correct' ? CORRECT : fb === 'wrong' ? WRONG : p.black;
+            fb === 'correct' ? p.correct : fb === 'wrong' ? p.wrong : p.black;
+          const labelColor = fb ? p.feedbackLabel : p.blackLabel;
           const left = (idx + 1) * WHITE_W - BLACK_W / 2;
           return (
             <Pressable
@@ -152,9 +150,9 @@ export default function Piano({
               ]}
             >
               {showLabels && blackKeysActive && (
-                <Text style={[styles.blackLabel, { color: p.blackLabel }]}>
+                <Text style={[styles.blackLabel, { color: labelColor }]}>
                   {pitchClassName(blackNote, german)}
-                  <Text style={[styles.blackOctave, { color: p.blackLabel }]}>
+                  <Text style={[styles.blackOctave, { color: labelColor }]}>
                     {blackNote.octave}
                   </Text>
                 </Text>

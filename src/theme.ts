@@ -44,6 +44,9 @@ export type AppTheme = {
     whiteMuted: string;
     black: string;
     blackLabel: string;
+    correct: string;
+    wrong: string;
+    feedbackLabel: string;
   };
   chart: {
     axis: string;
@@ -102,13 +105,17 @@ export const THEMES: Record<ColorMode, AppTheme> = {
         subtitle: '#5a4e82',
       },
     },
+    // The keys stay plain black and white; only the answer states are themed.
     piano: {
-      white: '#fbfcf7',
-      whiteBorder: '#c4cbb8',
-      whiteLabel: '#2d3a31',
-      whiteMuted: '#5c6b60',
-      black: '#16201a',
-      blackLabel: '#fbfcf7',
+      white: '#ffffff',
+      whiteBorder: '#c8c8c8',
+      whiteLabel: '#333333',
+      whiteMuted: '#767676',
+      black: '#111111',
+      blackLabel: '#ffffff',
+      correct: '#2f7442',
+      wrong: '#b23a3a',
+      feedbackLabel: '#ffffff',
     },
     chart: {
       axis: '#d3d8c6',
@@ -156,12 +163,15 @@ export const THEMES: Record<ColorMode, AppTheme> = {
       },
     },
     piano: {
-      white: '#e9eee0',
-      whiteBorder: '#3c4c43',
-      whiteLabel: '#1a2520',
-      whiteMuted: '#5c6b60',
-      black: '#070b09',
-      blackLabel: '#e6ebdf',
+      white: '#f4f4f4',
+      whiteBorder: '#3a3a3a',
+      whiteLabel: '#222222',
+      whiteMuted: '#6b6b6b',
+      black: '#000000',
+      blackLabel: '#f4f4f4',
+      correct: '#7fd08f',
+      wrong: '#ef7a6d',
+      feedbackLabel: '#0c1210',
     },
     chart: {
       axis: '#2a3a32',
