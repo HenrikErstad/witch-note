@@ -19,7 +19,7 @@ import {
 } from '../music';
 import { useNotePlayback } from '../useNotePlayback';
 import { useT } from '../i18n';
-import { MAX_CONTENT_WIDTH, PHONE_CONTENT_WIDTH } from '../layout';
+import { MAX_CONTENT_WIDTH, PHONE_CONTENT_WIDTH, pianoKeyHeight, staffLineGap } from '../layout';
 import { useTheme } from '../theme';
 import { runScore } from '../storage';
 
@@ -37,7 +37,6 @@ const PLAYER_OPTIONS = [2, 3, 4, 5, 6];
 
 export default function BattleScreen({ settings }: Props) {
   const { width, height } = useWindowDimensions();
-  const landscape = width > height;
   const t = useT();
   const theme = useTheme();
   const c = theme.colors;
@@ -299,8 +298,8 @@ export default function BattleScreen({ settings }: Props) {
 
   // phase === 'playing'
   const staffWidth = Math.max(Math.min(width, PHONE_CONTENT_WIDTH) - 64, 220);
-  const lineGap = landscape ? 9 : 14;
-  const keyHeight = Math.max(96, Math.min(180, Math.round(height * 0.32)));
+  const lineGap = staffLineGap(width, height);
+  const keyHeight = pianoKeyHeight(height);
 
   return (
     <View style={[styles.playRoot, { backgroundColor: c.background }]}>

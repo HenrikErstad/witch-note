@@ -23,7 +23,7 @@ import {
 import { playSemitone } from '../sound';
 import { useNotePlayback } from '../useNotePlayback';
 import { useT } from '../i18n';
-import { PHONE_CONTENT_WIDTH } from '../layout';
+import { PHONE_CONTENT_WIDTH, pianoKeyHeight, staffLineGap } from '../layout';
 import { useTheme } from '../theme';
 
 interface Props {
@@ -37,7 +37,6 @@ export default function PracticeScreen({ settings }: Props) {
   const theme = useTheme();
   const c = theme.colors;
   const { width, height } = useWindowDimensions();
-  const landscape = width > height;
   const roundSeq = useRef(0);
   function makeRound(): RoundState {
     roundSeq.current += 1;
@@ -92,9 +91,8 @@ export default function PracticeScreen({ settings }: Props) {
 
   const contentWidth = Math.min(width, PHONE_CONTENT_WIDTH);
   const staffWidth = Math.max(contentWidth - 64, 220);
-  // Shrink the staff and keys when vertical space is tight (e.g. landscape).
-  const lineGap = landscape ? 9 : 14;
-  const keyHeight = Math.max(96, Math.min(180, Math.round(height * 0.32)));
+  const lineGap = staffLineGap(width, height);
+  const keyHeight = pianoKeyHeight(height);
 
   let banner = t('practice.prompt');
   let bannerColor = c.textMuted;
