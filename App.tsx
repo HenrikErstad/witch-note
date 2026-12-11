@@ -62,9 +62,10 @@ export default function App() {
     initSound();
   }, []);
 
-  // Android: run fullscreen. Hide the system navigation bar; a swipe from the
-  // bottom edge shows it briefly. Hide it again whenever the app returns to
-  // the foreground, since Android can restore it while the app is away.
+  // Android: run fullscreen (the status bar is hidden by <StatusBar hidden />).
+  // Hide the system navigation bar; a swipe from the bottom edge shows it
+  // briefly. Hide it again whenever the app returns to the foreground, since
+  // Android can restore it while the app is away.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const hide = () => {
@@ -142,7 +143,7 @@ export default function App() {
             style={[styles.safe, { backgroundColor: c.background }]}
             edges={['top', 'bottom', 'left', 'right']}
           >
-            <StatusBar style={theme.statusBarStyle} />
+            <StatusBar style={theme.statusBarStyle} hidden />
             <View style={styles.header}>
               <View style={styles.headerInner}>
                 <View style={styles.headerSide}>
