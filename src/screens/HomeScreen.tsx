@@ -39,10 +39,10 @@ export default function HomeScreen({ onPractice, onChallenge, onBattle }: Props)
           ]}
         >
           <Text style={[styles.buttonTitle, { color: buttons.practice.title }]}>
-            {t('home.practice')}
+            {t('mode.practice')}
           </Text>
           <Text style={[styles.buttonSub, { color: buttons.practice.subtitle }]}>
-            {t('home.practiceSub')}
+            {t('mode.practiceSub')}
           </Text>
         </Pressable>
 
@@ -55,10 +55,10 @@ export default function HomeScreen({ onPractice, onChallenge, onBattle }: Props)
           ]}
         >
           <Text style={[styles.buttonTitle, { color: buttons.challenge.title }]}>
-            {t('home.challenge')}
+            {t('mode.challenge')}
           </Text>
           <Text style={[styles.buttonSub, { color: buttons.challenge.subtitle }]}>
-            {t('home.challengeSub')}
+            {t('mode.challengeSub')}
           </Text>
         </Pressable>
 
@@ -71,10 +71,10 @@ export default function HomeScreen({ onPractice, onChallenge, onBattle }: Props)
           ]}
         >
           <Text style={[styles.buttonTitle, { color: buttons.battle.title }]}>
-            {t('home.battle')}
+            {t('mode.battle')}
           </Text>
           <Text style={[styles.buttonSub, { color: buttons.battle.subtitle }]}>
-            {t('home.battleSub')}
+            {t('mode.battleSub')}
           </Text>
         </Pressable>
       </View>
