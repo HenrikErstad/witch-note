@@ -22,8 +22,8 @@ import { initSound } from './src/sound';
 import { LangProvider, resolveLang, translate } from './src/i18n';
 import { ThemeProvider, THEMES, resolveColorMode } from './src/theme';
 import { MAX_CONTENT_WIDTH } from './src/layout';
-import GearIcon from './src/components/GearIcon';
-import HomeScreen from './src/screens/HomeScreen';
+import { MenuIcon } from './src/components/Icons';
+import ModeMenu, { GameMode } from './src/components/ModeMenu';
 import PracticeScreen from './src/screens/PracticeScreen';
 import ChallengeScreen from './src/screens/ChallengeScreen';
 import BattleScreen from './src/screens/BattleScreen';
@@ -33,10 +33,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // Fade the splash out (rather than cutting) once the app is ready.
 SplashScreen.setOptions({ fade: true, duration: 300 });
 
-type Screen = 'home' | 'practice' | 'challenge' | 'battle' | 'settings';
+type Screen = GameMode | 'settings';
 
 const TITLE_KEY: Record<Screen, string> = {
-  home: 'app.name',
   practice: 'title.practice',
   challenge: 'title.challenge',
   battle: 'title.battle',
@@ -49,9 +48,11 @@ export default function App() {
     Bravura: require('./assets/Bravura.otf'),
   });
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [screen, setScreen] = useState<Screen>('home');
-  // Where to return to when leaving Settings.
-  const [settingsFrom, setSettingsFrom] = useState<Screen>('home');
+  // The app opens straight into practice; other modes are in the menu.
+  const [screen, setScreen] = useState<Screen>('practice');
+  // The mode to return to when leaving Settings.
+  const [settingsFrom, setSettingsFrom] = useState<GameMode>('practice');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     loadSettings().then(setSettings);
@@ -96,18 +97,18 @@ export default function App() {
     saveSettings(next);
   }
 
+  function selectMode(mode: GameMode) {
+    setMenuOpen(false);
+    setScreen(mode);
+  }
+
   function openSettings() {
-    setSettingsFrom(screen);
+    if (screen !== 'settings') setSettingsFrom(screen);
+    setMenuOpen(false);
     setScreen('settings');
   }
 
-  // Back goes to where Settings was opened from; otherwise home.
-  const backTarget: Screen | null =
-    screen === 'settings' ? settingsFrom : screen === 'home' ? null : 'home';
-
-  // Settings gear shows on home, practice and challenge.
-  const showSettingsButton =
-    screen === 'home' || screen === 'practice' || screen === 'challenge';
+  const currentMode: GameMode = screen === 'settings' ? settingsFrom : screen;
 
   const lang = resolveLang(settings.language);
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -127,40 +128,35 @@ export default function App() {
             <View style={styles.header}>
               <View style={styles.headerInner}>
                 <View style={styles.headerSide}>
-                  {backTarget && (
-                    <Pressable onPress={() => setScreen(backTarget)} hitSlop={12}>
+                  {screen === 'settings' ? (
+                    <Pressable
+                      onPress={() => setScreen(settingsFrom)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                    >
                       <Text style={[styles.headerAction, { color: c.primary }]}>
-                        {'‹'} {t('header.back')}
+                        {t('header.done')}
                       </Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => setMenuOpen(true)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('header.menu')}
+                    >
+                      <MenuIcon size={26} color={c.primary} />
                     </Pressable>
                   )}
                 </View>
                 <Text style={[styles.title, { color: c.text }]}>
-                  {screen === 'home' ? '' : t(TITLE_KEY[screen])}
+                  {t(TITLE_KEY[screen])}
                 </Text>
-                <View style={[styles.headerSide, styles.headerRight]}>
-                  {showSettingsButton && (
-                    <Pressable
-                      onPress={openSettings}
-                      hitSlop={12}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('header.settings')}
-                    >
-                      <GearIcon size={24} color={c.primary} />
-                    </Pressable>
-                  )}
-                </View>
+                <View style={styles.headerSide} />
               </View>
             </View>
 
             <View style={[styles.body, { backgroundColor: c.background }]}>
-              {screen === 'home' && (
-                <HomeScreen
-                  onPractice={() => setScreen('practice')}
-                  onChallenge={() => setScreen('challenge')}
-                  onBattle={() => setScreen('battle')}
-                />
-              )}
               {screen === 'practice' && <PracticeScreen settings={settings} />}
               {screen === 'challenge' && <ChallengeScreen settings={settings} />}
               {screen === 'battle' && <BattleScreen settings={settings} />}
@@ -168,6 +164,14 @@ export default function App() {
                 <SettingsScreen settings={settings} onChange={updateSettings} />
               )}
             </View>
+
+            <ModeMenu
+              visible={menuOpen}
+              current={currentMode}
+              onSelect={selectMode}
+              onSettings={openSettings}
+              onClose={() => setMenuOpen(false)}
+            />
           </SafeAreaView>
         </SafeAreaProvider>
       </LangProvider>
@@ -194,9 +198,6 @@ const styles = StyleSheet.create({
   headerSide: {
     width: 80,
   },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
   title: {
     flex: 1,
     textAlign: 'center',
@@ -207,7 +208,7 @@ const styles = StyleSheet.create({
   headerAction: {
     fontSize: 16,
     color: '#007aff',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   body: {
     flex: 1,
