@@ -25,7 +25,7 @@ import { initSound } from './src/sound';
 import { LangProvider, resolveLang, translate } from './src/i18n';
 import { ThemeProvider, THEMES, resolveColorMode } from './src/theme';
 import { MAX_CONTENT_WIDTH } from './src/layout';
-import { MenuIcon } from './src/components/Icons';
+import { BackIcon, MenuIcon } from './src/components/Icons';
 import ModeMenu, { GameMode } from './src/components/ModeMenu';
 import PracticeScreen from './src/screens/PracticeScreen';
 import ChallengeScreen from './src/screens/ChallengeScreen';
@@ -152,10 +152,9 @@ export default function App() {
                       onPress={() => setScreen(settingsFrom)}
                       hitSlop={12}
                       accessibilityRole="button"
+                      accessibilityLabel={t('header.back')}
                     >
-                      <Text style={[styles.headerAction, { color: c.primary }]}>
-                        {t('header.done')}
-                      </Text>
+                      <BackIcon size={26} color={c.primary} />
                     </Pressable>
                   ) : (
                     <Pressable
@@ -223,11 +222,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#1c1c1e',
-  },
-  headerAction: {
-    fontSize: 16,
-    color: '#007aff',
-    fontWeight: '600',
   },
   body: {
     flex: 1,

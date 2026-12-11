@@ -40,4 +40,6 @@ export const PeopleIcon = strokeIcon(
 
 export const CheckIcon = strokeIcon('M5 12l5 5 9-10', 2.6);
 
+export const BackIcon = strokeIcon('M19 12H5M12 19l-7-7 7-7', 2.2);
+
 export const ChevronRightIcon = strokeIcon('M9 6l6 6-6 6', 2.4);
