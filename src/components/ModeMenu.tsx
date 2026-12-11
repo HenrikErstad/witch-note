@@ -128,7 +128,7 @@ export default function ModeMenu({
         >
           {MODES.map(({ id, Icon }) => {
             const selected = id === current;
-            const colors = theme.homeButtons[id];
+            const colors = theme.modeColors[id];
             return (
               <Pressable
                 key={id}

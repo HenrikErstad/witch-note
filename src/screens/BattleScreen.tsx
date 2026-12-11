@@ -41,7 +41,7 @@ export default function BattleScreen({ settings }: Props) {
   const t = useT();
   const theme = useTheme();
   const c = theme.colors;
-  const battleColors = theme.homeButtons.battle;
+  const battleColors = theme.modeColors.battle;
 
   const [phase, setPhase] = useState<Phase>('setup');
   const [numPlayers, setNumPlayers] = useState(2);

@@ -4,7 +4,7 @@ import type { ColorSchemeName } from 'react-native';
 export type ColorMode = 'light' | 'dark';
 export type ColorModeSetting = 'system' | ColorMode;
 
-type ModeButtonColors = {
+type ModeColors = {
   background: string;
   title: string;
   subtitle: string;
@@ -32,10 +32,10 @@ export type AppTheme = {
     staffCard: string;
     staffInk: string;
   };
-  homeButtons: {
-    practice: ModeButtonColors;
-    challenge: ModeButtonColors;
-    battle: ModeButtonColors;
+  modeColors: {
+    practice: ModeColors;
+    challenge: ModeColors;
+    battle: ModeColors;
   };
   piano: {
     white: string;
@@ -83,7 +83,7 @@ export const THEMES: Record<ColorMode, AppTheme> = {
       staffCard: '#ffffff',
       staffInk: '#1c1c1e',
     },
-    homeButtons: {
+    modeColors: {
       practice: {
         background: '#bdebc9',
         title: '#14532d',
@@ -136,7 +136,7 @@ export const THEMES: Record<ColorMode, AppTheme> = {
       staffCard: '#f8f4ff',
       staffInk: '#17072d',
     },
-    homeButtons: {
+    modeColors: {
       practice: {
         background: '#223d31',
         title: '#d7f8df',

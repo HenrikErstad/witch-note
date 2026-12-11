@@ -52,7 +52,7 @@ export default function ChallengeScreen({ settings }: Props) {
   const t = useT();
   const theme = useTheme();
   const c = theme.colors;
-  const challengeColors = theme.homeButtons.challenge;
+  const challengeColors = theme.modeColors.challenge;
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
 
