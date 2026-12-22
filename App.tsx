@@ -38,7 +38,8 @@ SplashScreen.setOptions({ fade: true, duration: 300 });
 type Screen = GameMode | 'settings';
 
 const TITLE_KEY: Record<Screen, string> = {
-  practice: 'title.practice',
+  // Practice is the home screen, so it carries the app's name.
+  practice: 'app.name',
   challenge: 'title.challenge',
   battle: 'title.battle',
   settings: 'title.settings',
