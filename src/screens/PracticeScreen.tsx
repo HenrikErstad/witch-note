@@ -81,8 +81,8 @@ export default function PracticeScreen({ settings }: Props) {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
-  // Where the player is in the current tune, for the banner.
-  const [progress, setProgress] = useState<{ pos: number; total: number } | null>(
+  // The tune on the staff and the note the player has reached in it.
+  const [progress, setProgress] = useState<{ run: MelodyRun; pos: number } | null>(
     null
   );
   // A finished tune being played back; `index` is the note sounding (-1 before
@@ -158,7 +158,7 @@ export default function PracticeScreen({ settings }: Props) {
       }
     }
     const m = melody.current;
-    setProgress(m ? { pos: m.pos, total: m.run.notes.length } : null);
+    setProgress(m ? { run: m.run, pos: m.pos } : null);
     setReplay(null);
     setFeedback(null);
     setRound(makeRound());
@@ -265,9 +265,16 @@ export default function PracticeScreen({ settings }: Props) {
   const lineGap = staffLineGap(width, height);
   const keyHeight = pianoKeyHeight(height);
 
-  // During playback the staff and keyboard follow the tune.
+  // A tune is drawn whole, with a cursor in front of the note to play; during
+  // playback the cursor and the keyboard follow the tune.
   const replayNote =
     replay && replay.index >= 0 ? replay.run.notes[replay.index] : null;
+  const shownMelody = replay ? replay.run.notes : progress?.run.notes;
+  const shownCursor = replay
+    ? replay.index >= 0
+      ? replay.index
+      : null
+    : (progress?.pos ?? null);
   const shownClef = replay ? replay.run.clef : round.clef;
   const shownNote = replayNote ?? round.note;
   const shownFeedback: Feedback = replay
@@ -282,7 +289,10 @@ export default function PracticeScreen({ settings }: Props) {
     banner = `♪ ${t(`melody.${replay.run.melody.id}`)}`;
     bannerColor = c.primary;
   } else if (progress && !feedback) {
-    banner = t('practice.melody', { i: progress.pos + 1, n: progress.total });
+    banner = t('practice.melody', {
+      i: progress.pos + 1,
+      n: progress.run.notes.length,
+    });
     bannerColor = c.primary;
   } else if (feedback?.kind === 'correct') {
     banner = t('practice.correct', {
@@ -318,6 +328,8 @@ export default function PracticeScreen({ settings }: Props) {
           <Staff
             clef={shownClef}
             note={shownNote}
+            melody={shownMelody}
+            cursor={shownCursor}
             width={staffWidth}
             lineGap={lineGap}
           />
