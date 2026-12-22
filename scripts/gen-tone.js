@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const SAMPLE_RATE = 44100;
+// The highest harmonic (4x D6) is about 4.7 kHz, well below half this rate.
+const SAMPLE_RATE = 22050;
 const DURATION = 1.1; // seconds
 // Current clef ranges, ledger limits, and expert enharmonics can sound B1..D6.
 const MIN_SEMITONE = 23;
