@@ -31,6 +31,7 @@ export type AppTheme = {
     shadow: string;
     staffCard: string;
     staffInk: string;
+    staffCursor: string; // the red bar marking the note to play
   };
   modeColors: {
     practice: ModeColors;
@@ -87,6 +88,7 @@ export const THEMES: Record<ColorMode, AppTheme> = {
       shadow: '#0c1210',
       staffCard: '#fbfcf7',
       staffInk: '#16201a',
+      staffCursor: '#d92b2b',
     },
     modeColors: {
       practice: {
@@ -144,6 +146,7 @@ export const THEMES: Record<ColorMode, AppTheme> = {
       shadow: '#000000',
       staffCard: '#e9eee0',
       staffInk: '#0c1210',
+      staffCursor: '#d92b2b',
     },
     modeColors: {
       practice: {
