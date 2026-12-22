@@ -36,11 +36,13 @@ interface Props {
 
 type RoundState = { id: number; clef: Clef; note: Note };
 
+// How long the message and lit key for a correct answer stay up.
+const CORRECT_MS = 850;
 // Correct answers in a row before the rounds start following tunes.
 const MELODY_STREAK = 5;
 // Playback of a finished tune: the pause before it, the dark gap that
 // separates two notes, and the time the last note is left to ring.
-const REPLAY_LEAD_MS = 300;
+const REPLAY_LEAD_MS = 450;
 const REPLAY_GAP_MS = 60;
 const REPLAY_TAIL_MS = 500;
 // How long the tune's name stays up when sound is off and nothing is played.
@@ -78,6 +80,9 @@ export default function PracticeScreen({ settings }: Props) {
 
   const [round, setRound] = useState<RoundState>(() => makeRound());
   const [feedback, setFeedback] = useState<Feedback>(null);
+  // The note of the last correct answer, as written on the staff. The round
+  // has moved on by the time its message shows.
+  const [answered, setAnswered] = useState<Note | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
@@ -149,7 +154,8 @@ export default function PracticeScreen({ settings }: Props) {
   }
 
   // Show the next round. On a long enough streak the rounds follow a tune.
-  function showNextRound() {
+  // `keepFeedback` leaves the message for the answer just given on screen.
+  function showNextRound(keepFeedback = false) {
     if (!melody.current && streakRef.current >= MELODY_STREAK) {
       const run = pickMelody(settings, lastMelodyId.current);
       if (run) {
@@ -160,21 +166,23 @@ export default function PracticeScreen({ settings }: Props) {
     const m = melody.current;
     setProgress(m ? { run: m.run, pos: m.pos } : null);
     setReplay(null);
-    setFeedback(null);
+    if (!keepFeedback) setFeedback(null);
     setRound(makeRound());
   }
 
   // Move on after a correct answer: the next note, or, when that was the last
-  // note of a tune, the tune played back as the reward.
-  function afterCorrect() {
+  // note of a tune, the tune played back as the reward. Returns whether the
+  // playback started.
+  function afterCorrect(): boolean {
     const m = melody.current;
     if (m && m.pos + 1 >= m.run.notes.length) {
       melody.current = null;
       playBack(m.run);
-      return;
+      return true;
     }
     if (m) m.pos += 1;
-    showNextRound();
+    showNextRound(true);
+    return false;
   }
 
   // Name the finished tune and play it through in rhythm, lighting each key.
@@ -183,7 +191,7 @@ export default function PracticeScreen({ settings }: Props) {
     setProgress(null);
     setReplay({ run, index: -1, lit: false });
     if (!settings.sound) {
-      timer.current = setTimeout(showNextRound, REPLAY_SILENT_MS);
+      timer.current = setTimeout(() => showNextRound(), REPLAY_SILENT_MS);
       return;
     }
     const sound = (i: number) => {
@@ -206,7 +214,9 @@ export default function PracticeScreen({ settings }: Props) {
 
   useNotePlayback(round.note, settings.sound, round.id);
 
-  const locked = feedback?.kind === 'correct' || replay !== null;
+  // Only the playback of a finished tune holds the keys; a correct answer
+  // moves straight on, so the next note can be answered at once.
+  const locked = replay !== null;
 
   function handlePress(note: Note) {
     if (locked) return;
@@ -227,6 +237,7 @@ export default function PracticeScreen({ settings }: Props) {
       const run = streakRef.current + 1;
       streakRef.current = run;
       setFeedback({ note, kind: 'correct' });
+      setAnswered(round.note);
       setScore((s) => s + 1);
       setStreak(run);
       if (run > bestStreak.current) {
@@ -243,7 +254,11 @@ export default function PracticeScreen({ settings }: Props) {
           celebrate();
         }
       }
-      timer.current = setTimeout(afterCorrect, 850);
+      // The next note is up already; the message for this one lingers until
+      // it times out or the next answer replaces it.
+      if (!afterCorrect()) {
+        timer.current = setTimeout(() => setFeedback(null), CORRECT_MS);
+      }
     } else {
       // A miss ends the streak, and the tune with it: back to single notes.
       melody.current = null;
@@ -296,7 +311,7 @@ export default function PracticeScreen({ settings }: Props) {
     bannerColor = c.primary;
   } else if (feedback?.kind === 'correct') {
     banner = t('practice.correct', {
-      note: noteName(round.note, settings.germanNotation),
+      note: noteName(answered ?? round.note, settings.germanNotation),
     });
     bannerColor = c.success;
   } else if (feedback?.kind === 'wrong') {
