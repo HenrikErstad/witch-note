@@ -25,6 +25,7 @@ import { playSemitone } from '../sound';
 import { useNotePlayback } from '../useNotePlayback';
 import { WeakNotes, noteWeight, recordAnswer } from '../weakNotes';
 import { loadPractice, savePractice } from '../storage';
+import { MelodyRun, pickMelody } from '../melodies';
 import { useT } from '../i18n';
 import { PHONE_CONTENT_WIDTH, pianoKeyHeight, staffLineGap } from '../layout';
 import { useTheme } from '../theme';
@@ -35,6 +36,15 @@ interface Props {
 
 type RoundState = { id: number; clef: Clef; note: Note };
 
+// Correct answers in a row before the rounds start following tunes.
+const MELODY_STREAK = 5;
+// Playback of a finished tune: the pause before it, the dark gap that
+// separates two notes, and the time the last note is left to ring.
+const REPLAY_LEAD_MS = 300;
+const REPLAY_GAP_MS = 60;
+const REPLAY_TAIL_MS = 500;
+// How long the tune's name stays up when sound is off and nothing is played.
+const REPLAY_SILENT_MS = 1800;
 // Beating a best streak shorter than this is not worth confetti.
 const MIN_CELEBRATED_STREAK = 5;
 // Long enough for the slowest confetti piece to leave the screen.
@@ -50,10 +60,16 @@ export default function PracticeScreen({ settings }: Props) {
   const weak = useRef<WeakNotes>({});
   // The round whose first answer has already been counted towards `weak`.
   const scoredRound = useRef(0);
+  // The tune the rounds are following and the note it has reached, if any.
+  const melody = useRef<{ run: MelodyRun; pos: number } | null>(null);
+  const lastMelodyId = useRef<string | null>(null);
   function makeRound(): RoundState {
     roundSeq.current += 1;
+    const id = roundSeq.current;
+    const m = melody.current;
+    if (m) return { id, clef: m.run.clef, note: m.run.notes[m.pos] };
     return {
-      id: roundSeq.current,
+      id,
       ...nextRound(settings, (clef, note) =>
         noteWeight(weak.current, clef, note)
       ),
@@ -65,6 +81,17 @@ export default function PracticeScreen({ settings }: Props) {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
+  // Where the player is in the current tune, for the banner.
+  const [progress, setProgress] = useState<{ pos: number; total: number } | null>(
+    null
+  );
+  // A finished tune being played back; `index` is the note sounding (-1 before
+  // the first) and `lit` whether its key is lit.
+  const [replay, setReplay] = useState<{
+    run: MelodyRun;
+    index: number;
+    lit: boolean;
+  } | null>(null);
   // Mirrors of the streak state, readable from timers and async callbacks.
   const streakRef = useRef(0);
   const bestStreak = useRef(0);
@@ -88,8 +115,9 @@ export default function PracticeScreen({ settings }: Props) {
       return;
     }
     if (timer.current) clearTimeout(timer.current);
-    setFeedback(null);
-    setRound(makeRound());
+    // The tune in progress may no longer fit the new range or difficulty.
+    melody.current = null;
+    showNextRound();
   }, [settings]);
 
   useEffect(() => () => {
@@ -120,9 +148,65 @@ export default function PracticeScreen({ settings }: Props) {
     confettiTimer.current = setTimeout(() => setConfetti(null), CONFETTI_MS);
   }
 
+  // Show the next round. On a long enough streak the rounds follow a tune.
+  function showNextRound() {
+    if (!melody.current && streakRef.current >= MELODY_STREAK) {
+      const run = pickMelody(settings, lastMelodyId.current);
+      if (run) {
+        melody.current = { run, pos: 0 };
+        lastMelodyId.current = run.melody.id;
+      }
+    }
+    const m = melody.current;
+    setProgress(m ? { pos: m.pos, total: m.run.notes.length } : null);
+    setReplay(null);
+    setFeedback(null);
+    setRound(makeRound());
+  }
+
+  // Move on after a correct answer: the next note, or, when that was the last
+  // note of a tune, the tune played back as the reward.
+  function afterCorrect() {
+    const m = melody.current;
+    if (m && m.pos + 1 >= m.run.notes.length) {
+      melody.current = null;
+      playBack(m.run);
+      return;
+    }
+    if (m) m.pos += 1;
+    showNextRound();
+  }
+
+  // Name the finished tune and play it through in rhythm, lighting each key.
+  function playBack(run: MelodyRun) {
+    setFeedback(null);
+    setProgress(null);
+    setReplay({ run, index: -1, lit: false });
+    if (!settings.sound) {
+      timer.current = setTimeout(showNextRound, REPLAY_SILENT_MS);
+      return;
+    }
+    const sound = (i: number) => {
+      if (i >= run.notes.length) {
+        showNextRound();
+        return;
+      }
+      setReplay({ run, index: i, lit: true });
+      playSemitone(semitone(run.notes[i]));
+      const length = run.beats[i] * run.melody.beatMs;
+      // Dim the key just before the next note so a repeated note pulses.
+      timer.current = setTimeout(() => {
+        setReplay({ run, index: i, lit: false });
+        const tail = i === run.notes.length - 1 ? REPLAY_TAIL_MS : 0;
+        timer.current = setTimeout(() => sound(i + 1), REPLAY_GAP_MS + tail);
+      }, length - REPLAY_GAP_MS);
+    };
+    timer.current = setTimeout(() => sound(0), REPLAY_LEAD_MS);
+  }
+
   useNotePlayback(round.note, settings.sound, round.id);
 
-  const locked = feedback?.kind === 'correct';
+  const locked = feedback?.kind === 'correct' || replay !== null;
 
   function handlePress(note: Note) {
     if (locked) return;
@@ -159,11 +243,11 @@ export default function PracticeScreen({ settings }: Props) {
           celebrate();
         }
       }
-      timer.current = setTimeout(() => {
-        setFeedback(null);
-        setRound(makeRound());
-      }, 850);
+      timer.current = setTimeout(afterCorrect, 850);
     } else {
+      // A miss ends the streak, and the tune with it: back to single notes.
+      melody.current = null;
+      setProgress(null);
       streakRef.current = 0;
       bestAtRunStart.current = bestStreak.current;
       celebrated.current = false;
@@ -181,9 +265,26 @@ export default function PracticeScreen({ settings }: Props) {
   const lineGap = staffLineGap(width, height);
   const keyHeight = pianoKeyHeight(height);
 
+  // During playback the staff and keyboard follow the tune.
+  const replayNote =
+    replay && replay.index >= 0 ? replay.run.notes[replay.index] : null;
+  const shownClef = replay ? replay.run.clef : round.clef;
+  const shownNote = replayNote ?? round.note;
+  const shownFeedback: Feedback = replay
+    ? replayNote && replay.lit
+      ? { note: replayNote, kind: 'correct' }
+      : null
+    : feedback;
+
   let banner = t('practice.prompt');
   let bannerColor = c.textMuted;
-  if (feedback?.kind === 'correct') {
+  if (replay) {
+    banner = `♪ ${t(`melody.${replay.run.melody.id}`)}`;
+    bannerColor = c.primary;
+  } else if (progress && !feedback) {
+    banner = t('practice.melody', { i: progress.pos + 1, n: progress.total });
+    bannerColor = c.primary;
+  } else if (feedback?.kind === 'correct') {
     banner = t('practice.correct', {
       note: noteName(round.note, settings.germanNotation),
     });
@@ -205,7 +306,7 @@ export default function PracticeScreen({ settings }: Props) {
       <View style={styles.topArea}>
       <View style={styles.top}>
         <Text style={[styles.clefLabel, { color: c.textMuted }]}>
-          {t(round.clef === 'treble' ? 'clef.trebleFull' : 'clef.bassFull')}
+          {t(shownClef === 'treble' ? 'clef.trebleFull' : 'clef.bassFull')}
         </Text>
 
         <View
@@ -215,8 +316,8 @@ export default function PracticeScreen({ settings }: Props) {
           ]}
         >
           <Staff
-            clef={round.clef}
-            note={round.note}
+            clef={shownClef}
+            note={shownNote}
             width={staffWidth}
             lineGap={lineGap}
           />
@@ -227,6 +328,7 @@ export default function PracticeScreen({ settings }: Props) {
         {settings.sound && (
           <Pressable
             onPress={() => playSemitone(semitone(round.note))}
+            disabled={replay !== null}
             style={[styles.hearBtn, { backgroundColor: c.primaryMuted }]}
             hitSlop={8}
           >
@@ -255,12 +357,12 @@ export default function PracticeScreen({ settings }: Props) {
           minIndex={pianoRange(settings).min}
           maxIndex={pianoRange(settings).max}
           onPressKey={handlePress}
-          feedback={feedback}
+          feedback={shownFeedback}
           disabled={locked}
           showLabels={!settings.hardcore}
           blackKeysActive={settings.difficulty !== 'easy'}
           enharmonicWhites={settings.difficulty === 'expert'}
-          accidentalStyle={round.note.accidental === 'flat' ? 'flat' : 'sharp'}
+          accidentalStyle={shownNote.accidental === 'flat' ? 'flat' : 'sharp'}
           german={settings.germanNotation}
           keyHeight={keyHeight}
         />

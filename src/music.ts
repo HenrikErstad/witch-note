@@ -220,7 +220,7 @@ const SPLIT_INDEX = noteIndex({ letter: 'G', octave: 3 });
 // The index window a clef should draw notes from for the given settings:
 // the clef's own range (already clamped to its ledger scope), and (when both
 // clefs are active) the G3 treble/bass split.
-function clefWindow(
+export function clefWindow(
   s: Settings,
   clef: Clef,
   bothClefs: boolean

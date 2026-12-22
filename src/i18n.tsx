@@ -50,6 +50,19 @@ const en: Dict = {
   'practice.score': 'Score: {n}',
   'practice.streak': 'Streak: {n}',
   'practice.best': 'Best: {n}',
+  'practice.melody': '♪ Melody — note {i} of {n}',
+
+  'melody.ode': 'Ode to Joy',
+  'melody.twinkle': 'Twinkle, Twinkle, Little Star',
+  'melody.jacques': 'Frère Jacques',
+  'melody.mary': 'Mary Had a Little Lamb',
+  'melody.jingle': 'Jingle Bells',
+  'melody.saints': 'When the Saints Go Marching In',
+  'melody.london': 'London Bridge Is Falling Down',
+  'melody.row': 'Row, Row, Row Your Boat',
+  'melody.oldmac': 'Old MacDonald Had a Farm',
+  'melody.clair': 'Au clair de la lune',
+  'melody.spring': 'Spring (Vivaldi)',
 
   'battle.players': 'How many players?',
   'battle.setupNote':
@@ -165,6 +178,16 @@ const nb: Dict = {
   'practice.score': 'Poeng: {n}',
   'practice.streak': 'Rekke: {n}',
   'practice.best': 'Rekord: {n}',
+  'practice.melody': '♪ Melodi — note {i} av {n}',
+
+  'melody.ode': 'Ode til gleden',
+  'melody.twinkle': 'Blinke, blinke, stjernelill',
+  'melody.jacques': 'Fader Jakob',
+  'melody.mary': 'Mary hadde et lite lam',
+  'melody.jingle': 'Bjelleklang',
+  'melody.row': 'Ro, ro, ro din båt',
+  'melody.oldmac': 'Per Olsen hadde en bondegård',
+  'melody.spring': 'Våren (Vivaldi)',
 
   'battle.players': 'Hvor mange spillere?',
   'battle.setupNote':
