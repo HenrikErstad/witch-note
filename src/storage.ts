@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Settings, DEFAULT_SETTINGS, clefScope, Difficulty } from './music';
 import { resolveLang } from './i18n';
+import { WeakNotes, WEAK_MAX } from './weakNotes';
 
 const KEY = 'witch-note:settings:v2';
 const COLOR_MODES = ['system', 'light', 'dark'];
@@ -113,6 +114,43 @@ export async function loadChallenge(): Promise<ChallengeData> {
 export async function saveChallenge(data: ChallengeData): Promise<void> {
   try {
     await AsyncStorage.setItem(CHALLENGE_KEY, JSON.stringify(data));
+  } catch {
+    // best-effort
+  }
+}
+
+// --- practice-mode progress ---
+
+const PRACTICE_KEY = 'witch-note:practice:v1';
+
+export type PracticeData = {
+  weak: WeakNotes; // how shaky each note is, see weakNotes.ts
+};
+
+export const EMPTY_PRACTICE: PracticeData = { weak: {} };
+
+export async function loadPractice(): Promise<PracticeData> {
+  try {
+    const raw = await AsyncStorage.getItem(PRACTICE_KEY);
+    if (!raw) return EMPTY_PRACTICE;
+    const p = JSON.parse(raw);
+    const weak: WeakNotes = {};
+    if (p?.weak && typeof p.weak === 'object') {
+      for (const [key, value] of Object.entries(p.weak)) {
+        if (typeof value === 'number' && value > 0) {
+          weak[key] = Math.min(value, WEAK_MAX);
+        }
+      }
+    }
+    return { weak };
+  } catch {
+    return EMPTY_PRACTICE;
+  }
+}
+
+export async function savePractice(data: PracticeData): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PRACTICE_KEY, JSON.stringify(data));
   } catch {
     // best-effort
   }

@@ -22,6 +22,8 @@ import {
 } from '../music';
 import { playSemitone } from '../sound';
 import { useNotePlayback } from '../useNotePlayback';
+import { WeakNotes, noteWeight, recordAnswer } from '../weakNotes';
+import { loadPractice, savePractice } from '../storage';
 import { useT } from '../i18n';
 import { PHONE_CONTENT_WIDTH, pianoKeyHeight, staffLineGap } from '../layout';
 import { useTheme } from '../theme';
@@ -38,9 +40,18 @@ export default function PracticeScreen({ settings }: Props) {
   const c = theme.colors;
   const { width, height } = useWindowDimensions();
   const roundSeq = useRef(0);
+  // How shaky each note is; shaky notes are drawn a little more often.
+  const weak = useRef<WeakNotes>({});
+  // The round whose first answer has already been counted towards `weak`.
+  const scoredRound = useRef(0);
   function makeRound(): RoundState {
     roundSeq.current += 1;
-    return { id: roundSeq.current, ...nextRound(settings) };
+    return {
+      id: roundSeq.current,
+      ...nextRound(settings, (clef, note) =>
+        noteWeight(weak.current, clef, note)
+      ),
+    };
   }
 
   const [round, setRound] = useState<RoundState>(() => makeRound());
@@ -67,6 +78,13 @@ export default function PracticeScreen({ settings }: Props) {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  useEffect(() => {
+    loadPractice().then((saved) => {
+      // Anything answered before the load finished wins over the saved value.
+      weak.current = { ...saved.weak, ...weak.current };
+    });
+  }, []);
+
   useNotePlayback(round.note, settings.sound, round.id);
 
   const locked = feedback?.kind === 'correct';
@@ -74,7 +92,18 @@ export default function PracticeScreen({ settings }: Props) {
   function handlePress(note: Note) {
     if (locked) return;
     if (timer.current) clearTimeout(timer.current);
-    if (samePitch(note, round.note)) {
+    const correct = samePitch(note, round.note);
+    // Only the first answer says whether the note was known; the retries
+    // after a miss do not count.
+    if (scoredRound.current !== round.id) {
+      scoredRound.current = round.id;
+      const next = recordAnswer(weak.current, round.clef, round.note, correct);
+      if (next !== weak.current) {
+        weak.current = next;
+        savePractice({ weak: next });
+      }
+    }
+    if (correct) {
       setFeedback({ note, kind: 'correct' });
       setScore((s) => s + 1);
       setStreak((s) => s + 1);

@@ -288,9 +288,16 @@ function notesInWindow(
   return notes;
 }
 
+// Relative odds of drawing a candidate round; 1 is neutral.
+export type RoundWeight = (clef: Clef, note: Note) => number;
+
 // Generate the next round: a (clef, note) pair respecting each clef's ledger
-// scope and the treble/bass split when both clefs are active.
-export function nextRound(s: Settings): { clef: Clef; note: Note } {
+// scope and the treble/bass split when both clefs are active. Every candidate
+// is equally likely unless `weight` says otherwise.
+export function nextRound(
+  s: Settings,
+  weight?: RoundWeight
+): { clef: Clef; note: Note } {
   const clefs = enabledClefs(s);
   const bothClefs = clefs.length === 2;
   const kb = pianoRange(s);
@@ -312,5 +319,14 @@ export function nextRound(s: Settings): { clef: Clef; note: Note } {
     return { clef, note: noteFromIndex(idx) };
   }
 
+  if (!weight) return candidates[randomInt(candidates.length)];
+
+  const weights = candidates.map((c) => Math.max(0, weight(c.clef, c.note)));
+  let roll = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return candidates[i];
+  }
+  // All weights were zero, or rounding left the roll at the very end.
   return candidates[randomInt(candidates.length)];
 }
