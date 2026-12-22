@@ -31,8 +31,8 @@ const CURSOR_GAP = 0.4; // from the cursor to the ink of its note
 const SLOT_PAD = 0.3; // clear space on the left of the cursor
 const SLOT_TRAIL = 0.1; // clear space on the right of the notehead
 const ACCIDENTAL_GAP = 0.35; // between an accidental and its notehead
-// A short page may spread out, but only this far, so it still reads as a tune.
-const MAX_STRETCH = 1.6;
+// A melody is shown this many notes at a time.
+const NOTES_PER_PAGE = 4;
 
 function accidentalGlyph(note: Note) {
   return note.accidental === 'sharp'
@@ -40,34 +40,6 @@ function accidentalGlyph(note: Note) {
     : note.accidental === 'flat'
       ? FLAT
       : null;
-}
-
-// Split notes of the given widths into pages no wider than `room`. Pages are
-// evened out where that fits, so a tune is not left with a one-note last page.
-function paginate(widths: number[], room: number): number[][] {
-  const pages: number[][] = [[]];
-  let used = 0;
-  widths.forEach((w, i) => {
-    const page = pages[pages.length - 1];
-    if (page.length > 0 && used + w > room) {
-      pages.push([i]);
-      used = w;
-    } else {
-      page.push(i);
-      used += w;
-    }
-  });
-  if (pages.length === 1) return pages;
-
-  const perPage = Math.ceil(widths.length / pages.length);
-  const even: number[][] = [];
-  for (let i = 0; i < widths.length; i += perPage) {
-    even.push(widths.slice(i, i + perPage).map((_, k) => i + k));
-  }
-  const fits = even.every(
-    (page) => page.reduce((sum, i) => sum + widths[i], 0) <= room
-  );
-  return fits ? even : pages;
 }
 
 export default function Staff({
@@ -118,29 +90,28 @@ export default function Staff({
   if (melody) {
     const left = CLEF_X + clefGlyph.advance * glyphScale + LINE_GAP * 0.4;
     const room = width - STAFF_MARGIN - LINE_GAP * 0.3 - left;
-    const widths = melody.map(
-      (n) =>
-        LINE_GAP * (SLOT_PAD + CURSOR_GAP + SLOT_TRAIL) + inkBefore(n) + noteRx
+    // Every page has the same evenly spaced slots, so the notes keep their
+    // places from page to page and a short last page fills from the left.
+    const lead =
+      LINE_GAP * (SLOT_PAD + CURSOR_GAP) + Math.max(...melody.map(inkBefore));
+    const minSlot = lead + noteRx + LINE_GAP * SLOT_TRAIL;
+    // Fewer notes to a page only when the staff is too narrow for all of them.
+    const perPage = Math.max(
+      1,
+      Math.min(NOTES_PER_PAGE, Math.floor(room / minSlot))
     );
-    const pages = paginate(widths, room);
+    const slot = room / perPage;
+    const pageCount = Math.ceil(melody.length / perPage);
     const shown = Math.max(0, Math.min(cursor ?? 0, melody.length - 1));
-    const pageIndex = Math.max(
-      0,
-      pages.findIndex((page) => page.includes(shown))
-    );
-    const page = pages[pageIndex];
-    const total = page.reduce((sum, i) => sum + widths[i], 0);
-    const stretch = Math.max(1, Math.min(room / total, MAX_STRETCH));
-    let x = left;
-    placed = page.map((i) => {
-      x += widths[i] * stretch;
-      return {
-        note: melody[i],
-        index: i,
-        x: x - noteRx - LINE_GAP * SLOT_TRAIL,
-      };
-    });
-    if (pages.length > 1) pageLabel = `${pageIndex + 1}/${pages.length}`;
+    const pageIndex = Math.floor(shown / perPage);
+    placed = melody
+      .slice(pageIndex * perPage, (pageIndex + 1) * perPage)
+      .map((n, k) => ({
+        note: n,
+        index: pageIndex * perPage + k,
+        x: left + slot * k + (slot - minSlot) / 2 + lead,
+      }));
+    if (pageCount > 1) pageLabel = `${pageIndex + 1}/${pageCount}`;
   } else {
     placed = [{ note, index: 0, x: Math.max(width * 0.58, 160) }];
   }
