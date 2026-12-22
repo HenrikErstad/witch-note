@@ -14,7 +14,6 @@ import {
   SafeAreaProvider,
   SafeAreaView,
 } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -47,9 +46,6 @@ const TITLE_KEY: Record<Screen, string> = {
 
 export default function App() {
   const systemColorScheme = useColorScheme();
-  const [fontsLoaded, fontError] = useFonts({
-    Bravura: require('./assets/Bravura.otf'),
-  });
   const [settings, setSettings] = useState<Settings | null>(null);
   // The app opens straight into practice; other modes are in the menu.
   const [screen, setScreen] = useState<Screen>('practice');
@@ -78,7 +74,7 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
-  const ready = (fontsLoaded || fontError) && settings !== null;
+  const ready = settings !== null;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -109,7 +105,7 @@ export default function App() {
     );
   }, [colorMode]);
 
-  if (!ready || !settings) return null;
+  if (!settings) return null;
 
   function updateSettings(next: Settings) {
     setSettings(next);

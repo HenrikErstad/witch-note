@@ -112,14 +112,6 @@ export const CLEF_NAME: Record<Clef, string> = {
   bass: 'Bass',
 };
 
-// SMuFL codepoints in the Bravura font (built as chars to keep this file ASCII).
-export const GLYPH = {
-  trebleClef: String.fromCharCode(0xe050), // gClef
-  bassClef: String.fromCharCode(0xe062), // fClef
-  sharp: String.fromCharCode(0xe262), // accidentalSharp
-  flat: String.fromCharCode(0xe260), // accidentalFlat
-};
-
 // --- random selection ---
 
 export function randomInt(n: number): number {

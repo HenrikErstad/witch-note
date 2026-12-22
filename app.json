@@ -31,7 +31,6 @@
       "baseUrl": "/play"
     },
     "plugins": [
-      "expo-font",
       [
         "expo-splash-screen",
         {

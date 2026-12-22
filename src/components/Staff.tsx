@@ -1,12 +1,12 @@
 import React from 'react';
-import Svg, { Line, Ellipse, G, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Ellipse, G, Path } from 'react-native-svg';
 import {
   Clef,
   Note,
-  GLYPH,
   MIDDLE_LINE_NOTE,
   noteIndex,
 } from '../music';
+import { BASS_CLEF, FLAT, GLYPH_EM, SHARP, TREBLE_CLEF } from '../glyphs';
 import { useTheme } from '../theme';
 
 interface Props {
@@ -38,12 +38,12 @@ export default function Staff({ clef, note, width, lineGap = 14 }: Props) {
   for (let o = 6; o <= offset; o += 2) ledgers.push(yForOffset(o));
   for (let o = -6; o >= offset; o -= 2) ledgers.push(yForOffset(o));
 
-  // SMuFL clef glyph: 1 staff space = 0.25 em, so the em (font size) = 4 spaces.
-  const clefFontSize = 4 * LINE_GAP;
+  // SMuFL glyphs: 1 staff space = 0.25 em, so the em is 4 spaces.
+  const glyphScale = (4 * LINE_GAP) / GLYPH_EM;
   // Glyph baseline sits on a specific staff line.
   const clefBaselineY =
     clef === 'treble' ? MIDDLE_LINE_Y + LINE_GAP : MIDDLE_LINE_Y - LINE_GAP;
-  const clefGlyph = clef === 'treble' ? GLYPH.trebleClef : GLYPH.bassClef;
+  const clefGlyph = clef === 'treble' ? TREBLE_CLEF : BASS_CLEF;
 
   const noteRx = LINE_GAP * 0.66;
   const noteRy = LINE_GAP * 0.52;
@@ -54,10 +54,12 @@ export default function Staff({ clef, note, width, lineGap = 14 }: Props) {
   const accidental = note.accidental ?? 'natural';
   const accGlyph =
     accidental === 'sharp'
-      ? GLYPH.sharp
+      ? SHARP
       : accidental === 'flat'
-        ? GLYPH.flat
+        ? FLAT
         : null;
+  const accX =
+    noteX - noteRx - LINE_GAP * 0.5 - (accGlyph?.advance ?? 0) * glyphScale;
 
   return (
     <Svg width={width} height={HEIGHT}>
@@ -75,15 +77,11 @@ export default function Staff({ clef, note, width, lineGap = 14 }: Props) {
       ))}
 
       {/* clef */}
-      <SvgText
-        x={18}
-        y={clefBaselineY}
+      <Path
+        d={clefGlyph.path}
         fill={ink}
-        fontSize={clefFontSize}
-        fontFamily="Bravura"
-      >
-        {clefGlyph}
-      </SvgText>
+        transform={`translate(18 ${clefBaselineY}) scale(${glyphScale})`}
+      />
 
       {/* ledger lines through / around the note */}
       {ledgers.map((y, i) => (
@@ -100,16 +98,11 @@ export default function Staff({ clef, note, width, lineGap = 14 }: Props) {
 
       {/* accidental (sharp / flat) */}
       {accGlyph && (
-        <SvgText
-          x={noteX - noteRx - LINE_GAP * 0.5}
-          y={noteY}
+        <Path
+          d={accGlyph.path}
           fill={ink}
-          fontSize={4 * LINE_GAP}
-          fontFamily="Bravura"
-          textAnchor="end"
-        >
-          {accGlyph}
-        </SvgText>
+          transform={`translate(${accX} ${noteY}) scale(${glyphScale})`}
+        />
       )}
 
       {/* notehead (slightly tilted oval) */}
