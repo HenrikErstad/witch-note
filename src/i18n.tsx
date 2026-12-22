@@ -49,6 +49,7 @@ const en: Dict = {
   'practice.hear': '♪ Hear note',
   'practice.score': 'Score: {n}',
   'practice.streak': 'Streak: {n}',
+  'practice.best': 'Best: {n}',
 
   'battle.players': 'How many players?',
   'battle.setupNote':
@@ -163,6 +164,7 @@ const nb: Dict = {
   'practice.hear': '♪ Hør note',
   'practice.score': 'Poeng: {n}',
   'practice.streak': 'Rekke: {n}',
+  'practice.best': 'Rekord: {n}',
 
   'battle.players': 'Hvor mange spillere?',
   'battle.setupNote':

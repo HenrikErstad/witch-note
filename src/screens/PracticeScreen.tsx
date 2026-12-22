@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Staff from '../components/Staff';
 import Piano, { Feedback } from '../components/Piano';
+import Confetti from '../components/Confetti';
 import {
   Settings,
   Note,
@@ -34,6 +35,11 @@ interface Props {
 
 type RoundState = { id: number; clef: Clef; note: Note };
 
+// Beating a best streak shorter than this is not worth confetti.
+const MIN_CELEBRATED_STREAK = 5;
+// Long enough for the slowest confetti piece to leave the screen.
+const CONFETTI_MS = 4200;
+
 export default function PracticeScreen({ settings }: Props) {
   const t = useT();
   const theme = useTheme();
@@ -58,6 +64,18 @@ export default function PracticeScreen({ settings }: Props) {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(0);
+  // Mirrors of the streak state, readable from timers and async callbacks.
+  const streakRef = useRef(0);
+  const bestStreak = useRef(0);
+  // The record this run of correct answers set out to beat, and whether the
+  // run has already been celebrated for beating it.
+  const bestAtRunStart = useRef(0);
+  const celebrated = useRef(false);
+  // Key of the confetti burst on screen, or null when there is none.
+  const [confetti, setConfetti] = useState<number | null>(null);
+  const confettiSeq = useRef(0);
+  const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didMount = useRef(false);
 
@@ -76,14 +94,31 @@ export default function PracticeScreen({ settings }: Props) {
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
+    if (confettiTimer.current) clearTimeout(confettiTimer.current);
   }, []);
 
   useEffect(() => {
     loadPractice().then((saved) => {
       // Anything answered before the load finished wins over the saved value.
       weak.current = { ...saved.weak, ...weak.current };
+      if (saved.bestStreak > bestStreak.current) {
+        bestStreak.current = saved.bestStreak;
+        setBest(saved.bestStreak);
+      }
+      bestAtRunStart.current = Math.max(
+        bestAtRunStart.current,
+        saved.bestStreak
+      );
     });
   }, []);
+
+  function celebrate() {
+    if (confettiTimer.current) clearTimeout(confettiTimer.current);
+    confettiSeq.current += 1;
+    setConfetti(confettiSeq.current);
+    // Unmount the overlay once every piece has fallen.
+    confettiTimer.current = setTimeout(() => setConfetti(null), CONFETTI_MS);
+  }
 
   useNotePlayback(round.note, settings.sound, round.id);
 
@@ -95,26 +130,49 @@ export default function PracticeScreen({ settings }: Props) {
     const correct = samePitch(note, round.note);
     // Only the first answer says whether the note was known; the retries
     // after a miss do not count.
+    let dirty = false;
     if (scoredRound.current !== round.id) {
       scoredRound.current = round.id;
       const next = recordAnswer(weak.current, round.clef, round.note, correct);
       if (next !== weak.current) {
         weak.current = next;
-        savePractice({ weak: next });
+        dirty = true;
       }
     }
     if (correct) {
+      const run = streakRef.current + 1;
+      streakRef.current = run;
       setFeedback({ note, kind: 'correct' });
       setScore((s) => s + 1);
-      setStreak((s) => s + 1);
+      setStreak(run);
+      if (run > bestStreak.current) {
+        bestStreak.current = run;
+        setBest(run);
+        dirty = true;
+        // One burst per run, and none while there is no real record to beat.
+        if (
+          !celebrated.current &&
+          bestAtRunStart.current > 0 &&
+          run >= MIN_CELEBRATED_STREAK
+        ) {
+          celebrated.current = true;
+          celebrate();
+        }
+      }
       timer.current = setTimeout(() => {
         setFeedback(null);
         setRound(makeRound());
       }, 850);
     } else {
+      streakRef.current = 0;
+      bestAtRunStart.current = bestStreak.current;
+      celebrated.current = false;
       setFeedback({ note, kind: 'wrong' });
       setStreak(0);
       timer.current = setTimeout(() => setFeedback(null), 650);
+    }
+    if (dirty) {
+      savePractice({ bestStreak: bestStreak.current, weak: weak.current });
     }
   }
 
@@ -138,6 +196,7 @@ export default function PracticeScreen({ settings }: Props) {
   }
 
   return (
+    <View style={styles.scroll}>
     <ScrollView
       style={[styles.scroll, { backgroundColor: c.background }]}
       contentContainerStyle={styles.root}
@@ -184,6 +243,9 @@ export default function PracticeScreen({ settings }: Props) {
           <Text style={[styles.scoreText, { color: c.textSecondary }]}>
             {t('practice.streak', { n: streak })}
           </Text>
+          <Text style={[styles.scoreText, { color: c.textSecondary }]}>
+            {t('practice.best', { n: best })}
+          </Text>
         </View>
       </View>
       </View>
@@ -204,6 +266,8 @@ export default function PracticeScreen({ settings }: Props) {
         />
       </View>
     </ScrollView>
+    {confetti !== null && <Confetti key={confetti} />}
+    </View>
   );
 }
 

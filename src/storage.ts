@@ -124,10 +124,11 @@ export async function saveChallenge(data: ChallengeData): Promise<void> {
 const PRACTICE_KEY = 'witch-note:practice:v1';
 
 export type PracticeData = {
+  bestStreak: number; // longest run of correct answers, all time
   weak: WeakNotes; // how shaky each note is, see weakNotes.ts
 };
 
-export const EMPTY_PRACTICE: PracticeData = { weak: {} };
+export const EMPTY_PRACTICE: PracticeData = { bestStreak: 0, weak: {} };
 
 export async function loadPractice(): Promise<PracticeData> {
   try {
@@ -142,7 +143,11 @@ export async function loadPractice(): Promise<PracticeData> {
         }
       }
     }
-    return { weak };
+    const bestStreak =
+      typeof p?.bestStreak === 'number' && p.bestStreak > 0
+        ? Math.floor(p.bestStreak)
+        : 0;
+    return { bestStreak, weak };
   } catch {
     return EMPTY_PRACTICE;
   }
