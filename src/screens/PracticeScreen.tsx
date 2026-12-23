@@ -366,7 +366,8 @@ export default function PracticeScreen({ settings }: Props) {
       : null
     : feedback;
 
-  let banner = t('practice.prompt');
+  // Empty between messages; the banner keeps its height so nothing moves.
+  let banner = '';
   let bannerColor = c.textMuted;
   if (replay) {
     banner = `♪ ${t(`melody.${replay.run.melody.id}`)}`;

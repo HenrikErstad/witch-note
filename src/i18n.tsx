@@ -42,7 +42,6 @@ const en: Dict = {
   'clef.trebleFull': 'Treble clef',
   'clef.bassFull': 'Bass clef',
 
-  'practice.prompt': 'Which note is this?',
   'practice.correct': 'Correct — {note}',
   'practice.wrong': "That's {note} — try again",
   'practice.hear': '♪ Hear note',
@@ -168,7 +167,6 @@ const nb: Dict = {
   'clef.trebleFull': 'G-nøkkel',
   'clef.bassFull': 'F-nøkkel',
 
-  'practice.prompt': 'Hvilken note er dette?',
   'practice.correct': 'Riktig — {note}',
   'practice.wrong': 'Det er {note} — prøv igjen',
   'practice.hear': '♪ Hør note',
