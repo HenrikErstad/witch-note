@@ -38,8 +38,9 @@ type RoundState = { id: number; clef: Clef; note: Note };
 
 // How long the message and lit key for a correct answer stay up.
 const CORRECT_MS = 850;
-// Correct answers in a row before the rounds start following tunes.
-const MELODY_STREAK = 5;
+// Single notes answered correctly in a row before a tune is offered. One tune
+// is played through, then it is back to single notes.
+const NOTES_PER_MELODY = 5;
 // Playback of a finished tune: the pause before it, the dark gap that
 // separates two notes, and the time the last note is left to ring.
 const REPLAY_LEAD_MS = 450;
@@ -65,6 +66,8 @@ export default function PracticeScreen({ settings }: Props) {
   // The tune the rounds are following and the note it has reached, if any.
   const melody = useRef<{ run: MelodyRun; pos: number } | null>(null);
   const lastMelodyId = useRef<string | null>(null);
+  // Single notes answered correctly in a row since the last tune or miss.
+  const singlesRun = useRef(0);
   function makeRound(): RoundState {
     roundSeq.current += 1;
     const id = roundSeq.current;
@@ -153,12 +156,14 @@ export default function PracticeScreen({ settings }: Props) {
     confettiTimer.current = setTimeout(() => setConfetti(null), CONFETTI_MS);
   }
 
-  // Show the next round. On a long enough streak the rounds follow a tune.
+  // Show the next round: a single note, the next note of the tune in progress,
+  // or the start of a tune once enough single notes have been answered.
   // `keepFeedback` leaves the message for the answer just given on screen.
   function showNextRound(keepFeedback = false) {
-    if (!melody.current && streakRef.current >= MELODY_STREAK) {
+    if (!melody.current && singlesRun.current >= NOTES_PER_MELODY) {
       const run = pickMelody(settings, lastMelodyId.current);
       if (run) {
+        singlesRun.current = 0;
         melody.current = { run, pos: 0 };
         lastMelodyId.current = run.melody.id;
       }
@@ -236,6 +241,7 @@ export default function PracticeScreen({ settings }: Props) {
     if (correct) {
       const run = streakRef.current + 1;
       streakRef.current = run;
+      if (!melody.current) singlesRun.current += 1;
       setFeedback({ note, kind: 'correct' });
       setAnswered(round.note);
       setScore((s) => s + 1);
@@ -264,6 +270,7 @@ export default function PracticeScreen({ settings }: Props) {
       melody.current = null;
       setProgress(null);
       streakRef.current = 0;
+      singlesRun.current = 0;
       bestAtRunStart.current = bestStreak.current;
       celebrated.current = false;
       setFeedback({ note, kind: 'wrong' });

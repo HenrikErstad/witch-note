@@ -1,6 +1,6 @@
-// Opening phrases of well-known public-domain tunes, used by practice mode once
-// the player is on a streak: the rounds then follow a tune note by note instead
-// of being drawn at random.
+// Opening phrases of well-known public-domain tunes. Practice mode offers one
+// after a run of correct single notes: the rounds then follow the tune note by
+// note instead of being drawn at random.
 //
 // A tune is written in degrees of the major scale (0 = do, 1 = re ... 7 = the
 // do above, -1 = the ti below), so it can be placed in any key and octave that
