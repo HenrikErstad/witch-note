@@ -266,7 +266,7 @@ export interface CauldronFrame {
   smoke: string;
 }
 
-export class Cauldron {
+export class CauldronSim {
   // Called after every event, for a view that only draws when told to.
   onEvent: ((e: CauldronEvent) => void) | null = null;
 
@@ -486,7 +486,8 @@ export class Cauldron {
     this.sloshV += (-this.slosh * 170 - this.sloshV * 4) * dt;
     this.slosh += this.sloshV * dt;
     this.squashV += (-this.squash * 420 - this.squashV * 13) * dt;
-    this.squash += this.squashV * dt;
+    // Capped, or several notes landing at once would flatten the pot.
+    this.squash = Math.max(-0.1, Math.min(0.1, this.squash + this.squashV * dt));
     this.wet = Math.max(0, this.wet - dt * 0.5);
     const heatTo = this.heatTo * (1 - 0.75 * Math.min(1, this.wet));
     this.heat += (heatTo - this.heat) * Math.min(1, dt * 3.5);

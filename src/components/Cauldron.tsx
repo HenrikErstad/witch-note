@@ -11,7 +11,8 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import {
-  Cauldron as CauldronSim,
+  CAULDRON_CX,
+  CauldronSim,
   POT_BODY,
   POT_CLEF,
   POT_LINES,
@@ -21,20 +22,32 @@ import { useTheme } from '../theme';
 
 interface Props {
   sim: CauldronSim;
-  height: number; // of the pot with a little room above it, in pixels
+  height: number; // of the pot and the room its brew needs above it, in pixels
 }
 
 // The part of the cauldron's coordinates that takes up space in the layout.
-export const CAULDRON_TOP = 45;
+const TOP = 20; // clears the brew at its highest
 const BOTTOM = 252;
 const WIDTH = 240;
 // The part that is drawn. It reaches well above and beside the pot, over
 // whatever is there, because Android clips an SVG to its own bounds.
+const NOTE_HEIGHT = 30; // of a falling note, stem included
 const AREA = { x: -45, y: -205, width: 330, height: 205 + BOTTOM };
 
+// Width over height of a cauldron in the layout.
+export const CAULDRON_ASPECT = WIDTH / (BOTTOM - TOP);
+
 // Pixels per unit for a cauldron of the given height.
-export function cauldronScale(height: number): number {
-  return height / (BOTTOM - CAULDRON_TOP);
+const scaleFor = (height: number) => height / (BOTTOM - TOP);
+
+// Where in the cauldron's coordinates a point on the screen is, given in pixels
+// from the top centre of a cauldron of this height. Kept inside the drawn area.
+export function toCauldron(dx: number, dy: number, height: number) {
+  const k = scaleFor(height);
+  return {
+    x: CAULDRON_CX + dx / k,
+    y: Math.max(AREA.y + NOTE_HEIGHT, TOP + dy / k),
+  };
 }
 
 // Drawing is the costly part on a phone, so it is held to 30 frames a second
@@ -96,7 +109,7 @@ export default function Cauldron({ sim, height }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [sim, reduceMotion]);
 
-  const k = cauldronScale(height);
+  const k = scaleFor(height);
   // What is thrown clear of the pot has to show against the screen itself.
   const air = theme.dark ? '#8c9f69' : '#76895a';
   const steam = theme.dark ? '#aab5a8' : '#7f8f84';
@@ -234,7 +247,7 @@ export default function Cauldron({ sim, height }: Props) {
       <View
         style={[
           styles.area,
-          { left: AREA.x * k, top: (AREA.y - CAULDRON_TOP) * k },
+          { left: AREA.x * k, top: (AREA.y - TOP) * k },
         ]}
       >
         <Svg

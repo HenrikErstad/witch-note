@@ -46,8 +46,8 @@ const en: Dict = {
   'practice.correct': 'Correct — {note}',
   'practice.wrong': "That's {note} — try again",
   'practice.hear': '♪ Hear note',
-  'practice.streak': 'Streak: {n}',
-  'practice.best': 'Best: {n}',
+  'practice.streak': 'Streak',
+  'practice.best': 'Best',
   'practice.melody': '♪ Melody — note {i} of {n}',
 
   'melody.ode': 'Ode to Joy',
@@ -172,8 +172,8 @@ const nb: Dict = {
   'practice.correct': 'Riktig — {note}',
   'practice.wrong': 'Det er {note} — prøv igjen',
   'practice.hear': '♪ Hør note',
-  'practice.streak': 'Rekke: {n}',
-  'practice.best': 'Rekord: {n}',
+  'practice.streak': 'Rekke',
+  'practice.best': 'Rekord',
   'practice.melody': '♪ Melodi — note {i} av {n}',
 
   'melody.ode': 'Ode til gleden',

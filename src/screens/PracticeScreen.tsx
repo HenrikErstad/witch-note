@@ -7,9 +7,15 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
-import Staff from '../components/Staff';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Staff, { playedNotePosition } from '../components/Staff';
 import Piano, { Feedback } from '../components/Piano';
 import Confetti from '../components/Confetti';
+import Cauldron, {
+  CAULDRON_ASPECT,
+  toCauldron,
+} from '../components/Cauldron';
+import { CAULDRON_LINES, CauldronSim } from '../cauldron';
 import {
   Settings,
   Note,
@@ -27,7 +33,7 @@ import { WeakNotes, noteWeight, recordAnswer } from '../weakNotes';
 import { loadPractice, savePractice } from '../storage';
 import { MelodyRun, pickMelody } from '../melodies';
 import { useT } from '../i18n';
-import { PHONE_CONTENT_WIDTH, pianoKeyHeight, staffLineGap } from '../layout';
+import { pianoKeyHeight, practiceLayout } from '../layout';
 import { useTheme } from '../theme';
 
 interface Props {
@@ -39,19 +45,23 @@ type RoundState = { id: number; clef: Clef; note: Note };
 // How long the message and lit key for a correct answer stay up.
 const CORRECT_MS = 850;
 // Single notes answered correctly in a row before a tune is offered. One tune
-// is played through, then it is back to single notes.
-const NOTES_PER_MELODY = 5;
-// Playback of a finished tune: the pause before it, the dark gap that
+// is played through, then it is back to single notes. The cauldron has one
+// staff line for each of them.
+const NOTES_PER_MELODY = CAULDRON_LINES;
+// Playback of a finished tune: the pause before it, in which the last note falls
+// into the cauldron and sets it off, the dark gap that
 // separates two notes, and the time the last note is left to ring.
-const REPLAY_LEAD_MS = 450;
+const REPLAY_LEAD_MS = 900;
 const REPLAY_GAP_MS = 60;
 const REPLAY_TAIL_MS = 500;
 // How long the tune's name stays up when sound is off and nothing is played.
-const REPLAY_SILENT_MS = 1800;
+// The cauldron needs the time to boil over.
+const REPLAY_SILENT_MS = 2600;
 // Beating a best streak shorter than this is not worth confetti.
 const MIN_CELEBRATED_STREAK = 5;
 // Long enough for the slowest confetti piece to leave the screen.
 const CONFETTI_MS = 4200;
+const CARD_PADDING_TOP = 8;
 
 export default function PracticeScreen({ settings }: Props) {
   const t = useT();
@@ -112,6 +122,10 @@ export default function PracticeScreen({ settings }: Props) {
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didMount = useRef(false);
+  const [cauldron] = useState(() => new CauldronSim());
+  // Tops of the staff card and the cauldron below it, in the same container.
+  const cardTop = useRef(0);
+  const cauldronTop = useRef(0);
 
   // Re-roll whenever the settings change (clefs toggled / range adjusted).
   // Skip the first run: the initial round is already set by useState above,
@@ -125,6 +139,10 @@ export default function PracticeScreen({ settings }: Props) {
     // The tune in progress may no longer fit the new range or difficulty.
     melody.current = null;
     showNextRound();
+    cauldron.send({
+      kind: 'settle',
+      level: melody.current ? CAULDRON_LINES : singlesRun.current,
+    });
   }, [settings]);
 
   useEffect(() => () => {
@@ -189,22 +207,29 @@ export default function PracticeScreen({ settings }: Props) {
     return false;
   }
 
+  // The tune is over: the pot is empty again and the single notes resume.
+  function endPlayback() {
+    cauldron.send({ kind: 'settle', level: 0 });
+    showNextRound();
+  }
+
   // Name the finished tune and play it through in rhythm, lighting each key.
   function playBack(run: MelodyRun) {
     setFeedback(null);
     setProgress(null);
     setReplay({ run, index: -1, lit: false });
     if (!settings.sound) {
-      timer.current = setTimeout(() => showNextRound(), REPLAY_SILENT_MS);
+      timer.current = setTimeout(endPlayback, REPLAY_SILENT_MS);
       return;
     }
     const sound = (i: number) => {
       if (i >= run.notes.length) {
-        showNextRound();
+        endPlayback();
         return;
       }
       setReplay({ run, index: i, lit: true });
       playSemitone(semitone(run.notes[i]));
+      cauldron.send({ kind: 'beat' });
       const length = run.beats[i] * run.melody.beatMs;
       // Dim the key just before the next note so a repeated note pulses.
       timer.current = setTimeout(() => {
@@ -221,6 +246,35 @@ export default function PracticeScreen({ settings }: Props) {
   // Only the playback of a finished tune holds the keys; a correct answer
   // moves straight on, so the next note can be answered at once.
   const locked = replay !== null;
+
+  // Drop the note just answered off the staff and into the cauldron.
+  function feedCauldron() {
+    const m = melody.current;
+    let from: { x: number; y: number } | undefined;
+    if (layout.cauldron?.place === 'below') {
+      const at = playedNotePosition({
+        clef: round.clef,
+        note: round.note,
+        melody: m?.run.notes,
+        cursor: m?.pos,
+        width: staffWidth,
+        lineGap,
+      });
+      from = toCauldron(
+        at.x - staffWidth / 2,
+        cardTop.current + CARD_PADDING_TOP + at.y - cauldronTop.current,
+        layout.cauldron.height
+      );
+    }
+    if (!m) {
+      cauldron.send({ kind: 'note', level: singlesRun.current, ...from });
+    } else if (m.pos + 1 >= m.run.notes.length) {
+      cauldron.send({ kind: 'boil', ...from });
+    } else {
+      const swell = (m.pos + 1) / m.run.notes.length;
+      cauldron.send({ kind: 'swell', swell, ...from });
+    }
+  }
 
   function handlePress(note: Note) {
     if (locked) return;
@@ -241,6 +295,7 @@ export default function PracticeScreen({ settings }: Props) {
       const run = streakRef.current + 1;
       streakRef.current = run;
       if (!melody.current) singlesRun.current += 1;
+      feedCauldron();
       setFeedback({ note, kind: 'correct' });
       setAnswered(round.note);
       setStreak(run);
@@ -271,6 +326,7 @@ export default function PracticeScreen({ settings }: Props) {
       singlesRun.current = 0;
       bestAtRunStart.current = bestStreak.current;
       celebrated.current = false;
+      cauldron.send({ kind: 'miss' });
       setFeedback({ note, kind: 'wrong' });
       setStreak(0);
       timer.current = setTimeout(() => setFeedback(null), 650);
@@ -280,10 +336,17 @@ export default function PracticeScreen({ settings }: Props) {
     }
   }
 
-  const contentWidth = Math.min(width, PHONE_CONTENT_WIDTH);
-  const staffWidth = Math.max(contentWidth - 64, 220);
-  const lineGap = staffLineGap(width, height);
+  const insets = useSafeAreaInsets();
   const keyHeight = pianoKeyHeight(height);
+  const layout = practiceLayout(
+    width - insets.left - insets.right,
+    height - insets.top - insets.bottom,
+    keyHeight,
+    settings.sound,
+    CAULDRON_ASPECT
+  );
+  const { lineGap } = layout;
+  const staffWidth = Math.max(layout.columnWidth - 64, 220);
 
   // A tune is drawn whole, with a cursor in front of the note to play; during
   // playback the cursor and the keyboard follow the tune.
@@ -334,7 +397,7 @@ export default function PracticeScreen({ settings }: Props) {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.topArea}>
-      <View style={styles.top}>
+      <View style={[styles.top, { width: layout.columnWidth }]}>
         <Text style={[styles.clefLabel, { color: c.textMuted }]}>
           {t(shownClef === 'treble' ? 'clef.trebleFull' : 'clef.bassFull')}
         </Text>
@@ -344,6 +407,9 @@ export default function PracticeScreen({ settings }: Props) {
             styles.card,
             { backgroundColor: c.staffCard, shadowColor: c.shadow },
           ]}
+          onLayout={(e) => {
+            cardTop.current = e.nativeEvent.layout.y;
+          }}
         >
           <Staff
             clef={shownClef}
@@ -370,15 +436,31 @@ export default function PracticeScreen({ settings }: Props) {
           </Pressable>
         )}
 
-        <View style={styles.scoreRow}>
-          <Text style={[styles.scoreText, { color: c.textSecondary }]}>
-            {t('practice.streak', { n: streak })}
-          </Text>
-          <Text style={[styles.scoreText, { color: c.textSecondary }]}>
-            {t('practice.best', { n: best })}
-          </Text>
-        </View>
+        {layout.cauldron?.place === 'below' ? (
+          <View
+            style={styles.cauldronRow}
+            onLayout={(e) => {
+              cauldronTop.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <Score label={t('practice.streak')} value={streak} />
+            <Score label={t('practice.best')} value={best} right />
+            <Cauldron sim={cauldron} height={layout.cauldron.height} />
+          </View>
+        ) : (
+          <View style={styles.scoreRow}>
+            <Text style={[styles.scoreText, { color: c.textSecondary }]}>
+              {t('practice.streak')}: {streak}
+            </Text>
+            <Text style={[styles.scoreText, { color: c.textSecondary }]}>
+              {t('practice.best')}: {best}
+            </Text>
+          </View>
+        )}
       </View>
+      {layout.cauldron?.place === 'beside' && (
+        <Cauldron sim={cauldron} height={layout.cauldron.height} />
+      )}
       </View>
 
       <View style={styles.pianoWrap}>
@@ -402,6 +484,25 @@ export default function PracticeScreen({ settings }: Props) {
   );
 }
 
+// A score in one of the cauldron's upper corners.
+function Score({
+  label,
+  value,
+  right = false,
+}: {
+  label: string;
+  value: number;
+  right?: boolean;
+}) {
+  const c = useTheme().colors;
+  return (
+    <View style={[styles.score, right ? styles.scoreRight : styles.scoreLeft]}>
+      <Text style={[styles.scoreLabel, { color: c.textMuted }]}>{label}</Text>
+      <Text style={[styles.scoreValue, { color: c.text }]}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
@@ -412,6 +513,7 @@ const styles = StyleSheet.create({
   },
   topArea: {
     flex: 1,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
@@ -419,8 +521,6 @@ const styles = StyleSheet.create({
   top: {
     paddingHorizontal: 16,
     alignItems: 'center',
-    width: '100%',
-    maxWidth: PHONE_CONTENT_WIDTH,
   },
   clefLabel: {
     fontSize: 14,
@@ -434,7 +534,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: CARD_PADDING_TOP,
     width: '100%',
     alignItems: 'center',
     shadowColor: '#000',
@@ -470,6 +570,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3a3a3c',
     fontWeight: '500',
+  },
+  cauldronRow: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  score: {
+    position: 'absolute',
+    top: 16,
+  },
+  scoreLeft: {
+    left: 0,
+    alignItems: 'flex-start',
+  },
+  scoreRight: {
+    right: 0,
+    alignItems: 'flex-end',
+  },
+  scoreLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  scoreValue: {
+    fontSize: 26,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   pianoWrap: {
     paddingBottom: 24,
