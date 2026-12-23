@@ -86,7 +86,6 @@ export default function PracticeScreen({ settings }: Props) {
   // The note of the last correct answer, as written on the staff. The round
   // has moved on by the time its message shows.
   const [answered, setAnswered] = useState<Note | null>(null);
-  const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
   // The tune on the staff and the note the player has reached in it.
@@ -244,7 +243,6 @@ export default function PracticeScreen({ settings }: Props) {
       if (!melody.current) singlesRun.current += 1;
       setFeedback({ note, kind: 'correct' });
       setAnswered(round.note);
-      setScore((s) => s + 1);
       setStreak(run);
       if (run > bestStreak.current) {
         bestStreak.current = run;
@@ -373,9 +371,6 @@ export default function PracticeScreen({ settings }: Props) {
         )}
 
         <View style={styles.scoreRow}>
-          <Text style={[styles.scoreText, { color: c.textSecondary }]}>
-            {t('practice.score', { n: score })}
-          </Text>
           <Text style={[styles.scoreText, { color: c.textSecondary }]}>
             {t('practice.streak', { n: streak })}
           </Text>
