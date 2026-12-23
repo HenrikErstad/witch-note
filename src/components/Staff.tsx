@@ -9,7 +9,7 @@ import {
 import { BASS_CLEF, FLAT, GLYPH_EM, SHARP, TREBLE_CLEF } from '../glyphs';
 import { useTheme } from '../theme';
 
-interface Props {
+interface StaffContent {
   clef: Clef;
   note: Note;
   // A whole phrase to draw instead of the single note. A phrase too long for
@@ -20,6 +20,8 @@ interface Props {
   width: number;
   lineGap?: number; // distance between adjacent staff lines (one staff space)
 }
+
+const DEFAULT_LINE_GAP = 14;
 
 const CLEF_X = 18;
 const STAFF_MARGIN = 12;
@@ -42,31 +44,24 @@ function accidentalGlyph(note: Note) {
       : null;
 }
 
-export default function Staff({
+// Where everything on the staff goes, in pixels from its top left corner.
+function layoutStaff({
   clef,
   note,
   melody,
   cursor = null,
   width,
-  lineGap = 14,
-}: Props) {
-  const theme = useTheme();
-  const ink = theme.colors.staffInk;
-  const LINE_GAP = lineGap;
+  lineGap: LINE_GAP = DEFAULT_LINE_GAP,
+}: StaffContent) {
   const HEIGHT = LINE_GAP * 15; // room for the staff plus ledger lines / clef overflow
   const MIDDLE_LINE_Y = HEIGHT / 2;
 
   // Pixel y for a note, given its diatonic step offset from the clef's middle line.
   const yForOffset = (offset: number) => MIDDLE_LINE_Y - offset * (LINE_GAP / 2);
-
-  // The five staff lines (k = -2 .. 2, with 0 = middle line).
-  const staffLines = [-2, -1, 0, 1, 2].map((k) => MIDDLE_LINE_Y + k * LINE_GAP);
+  const offsetOf = (n: Note) => noteIndex(n) - noteIndex(MIDDLE_LINE_NOTE[clef]);
 
   // SMuFL glyphs: 1 staff space = 0.25 em, so the em is 4 spaces.
   const glyphScale = (4 * LINE_GAP) / GLYPH_EM;
-  // Glyph baseline sits on a specific staff line.
-  const clefBaselineY =
-    clef === 'treble' ? MIDDLE_LINE_Y + LINE_GAP : MIDDLE_LINE_Y - LINE_GAP;
   const clefGlyph = clef === 'treble' ? TREBLE_CLEF : BASS_CLEF;
 
   const noteRx = LINE_GAP * NOTE_RX;
@@ -75,7 +70,6 @@ export default function Staff({
   // Where each visible note sits, and how tightly it is drawn.
   let placed: { note: Note; x: number; index: number }[];
   let pageLabel: string | null = null;
-  const tight = melody != null;
 
   // Width of the ink in front of a notehead's centre: half the head, plus the
   // accidental when there is one.
@@ -116,6 +110,59 @@ export default function Staff({
     placed = [{ note, index: 0, x: Math.max(width * 0.58, 160) }];
   }
 
+  return {
+    HEIGHT,
+    MIDDLE_LINE_Y,
+    yForOffset,
+    offsetOf,
+    glyphScale,
+    clefGlyph,
+    noteRx,
+    noteRy,
+    placed,
+    pageLabel,
+    inkBefore,
+  };
+}
+
+// The centre of the note to play: the one at the cursor, or the single note.
+export function playedNotePosition(content: StaffContent): {
+  x: number;
+  y: number;
+} {
+  const { placed, yForOffset, offsetOf } = layoutStaff(content);
+  const at =
+    placed.find((p) => p.index === (content.cursor ?? 0)) ?? placed[0];
+  return { x: at.x, y: yForOffset(offsetOf(at.note)) };
+}
+
+export default function Staff(props: StaffContent) {
+  const { clef, melody, cursor = null, width } = props;
+  const LINE_GAP = props.lineGap ?? DEFAULT_LINE_GAP;
+  const theme = useTheme();
+  const ink = theme.colors.staffInk;
+  const {
+    HEIGHT,
+    MIDDLE_LINE_Y,
+    yForOffset,
+    offsetOf,
+    glyphScale,
+    clefGlyph,
+    noteRx,
+    noteRy,
+    placed,
+    pageLabel,
+    inkBefore,
+  } = layoutStaff(props);
+  const tight = melody != null;
+
+  // The five staff lines (k = -2 .. 2, with 0 = middle line).
+  const staffLines = [-2, -1, 0, 1, 2].map((k) => MIDDLE_LINE_Y + k * LINE_GAP);
+
+  // Glyph baseline sits on a specific staff line.
+  const clefBaselineY =
+    clef === 'treble' ? MIDDLE_LINE_Y + LINE_GAP : MIDDLE_LINE_Y - LINE_GAP;
+
   // The cursor is as tall as the clef, and never shorter than the staff.
   const cursorNote =
     melody && cursor != null ? placed.find((p) => p.index === cursor) : null;
@@ -151,7 +198,7 @@ export default function Staff({
       />
 
       {placed.map(({ note: n, x, index }) => {
-        const offset = noteIndex(n) - noteIndex(MIDDLE_LINE_NOTE[clef]);
+        const offset = offsetOf(n);
         const y = yForOffset(offset);
 
         // Ledger lines above (offset >= 6) and below (offset <= -6) the staff.
