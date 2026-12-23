@@ -268,7 +268,7 @@ export interface CauldronFrame {
 
 export class Cauldron {
   // Called after every event, for a view that only draws when told to.
-  onEvent: (() => void) | null = null;
+  onEvent: ((e: CauldronEvent) => void) | null = null;
 
   private t = 0;
   private spare = 0;
@@ -354,7 +354,7 @@ export class Cauldron {
         break;
       }
     }
-    this.onEvent?.();
+    this.onEvent?.(e);
   }
 
   private fill(level: number) {
